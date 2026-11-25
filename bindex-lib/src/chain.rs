@@ -34,6 +34,18 @@ pub enum Error {
     BlockNotFound(#[from] headers::Reorg),
 }
 
+impl Error {
+    /// Whether bitcoind answered that the requested data was not found (HTTP 404).
+    /// For a block that has been indexed, this means that its data is not available
+    /// anymore, e.g. because it has been pruned.
+    pub fn is_not_found(&self) -> bool {
+        matches!(
+            self,
+            Error::Client(client::Error::Http(ureq::Error::StatusCode(404)))
+        )
+    }
+}
+
 #[derive(Debug)]
 pub struct Stats {
     pub tip: bitcoin::BlockHash,

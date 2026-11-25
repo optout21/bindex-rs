@@ -10,7 +10,7 @@ mod db;
 mod headers;
 mod index;
 
-pub use chain::{IndexedChain, Options};
+pub use chain::{Error, IndexedChain, Options};
 pub use headers::Headers;
 pub use index::ScriptHash;
 

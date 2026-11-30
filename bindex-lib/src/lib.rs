@@ -30,6 +30,12 @@ impl Location<'_> {
     pub fn block_height(&self) -> usize {
         self.block_height
     }
+
+    /// Byte offset of the transaction within its block.
+    /// Together with the block hash, it identifies the transaction.
+    pub fn block_offset(&self) -> u32 {
+        self.block_offset
+    }
 }
 
 impl Ord for Location<'_> {

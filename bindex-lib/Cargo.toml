@@ -1,14 +1,14 @@
 [package]
-name = "bindex"
-version = "0.1.3"
+name = "bindex-pruned"
+version = "0.1.13"
 edition = "2021"
-authors = ["Roman Zeyde <me@romanzey.de>"]
-description = "Bitcoin indexing library in Rust"
+authors = ["Roman Zeyde <me@romanzey.de>", "optout21"]
+description = "Pruned-node fork of Bitcoin indexing library in Rust"
 license = "MIT"
-homepage = "https://github.com/romanz/bindex-rs"
-repository = "https://github.com/romanz/bindex-rs"
+homepage = "https://github.com/optout21/bindex-rs"
+repository = "https://github.com/optout21/bindex-rs"
 keywords = ["bitcoin", "index", "database"]
-documentation = "https://docs.rs/bindex/"
+documentation = "https://docs.rs/bindex-pruned/"
 readme = "../README.md"
 
 [features]

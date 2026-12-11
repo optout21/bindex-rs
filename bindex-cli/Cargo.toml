@@ -1,19 +1,19 @@
 [package]
-name = "bindex-cli"
-version = "0.1.2"
+name = "bindex-pruned-cli"
+version = "0.1.13"
 edition = "2021"
-authors = ["Roman Zeyde <me@romanzey.de>"]
-description = "Bitcoin indexing CLI in Rust"
+authors = ["Roman Zeyde <me@romanzey.de>", "optout21"]
+description = "Pruned-node fork of Bitcoin indexing CLI in Rust"
 license = "MIT"
-homepage = "https://github.com/romanz/bindex-rs"
-repository = "https://github.com/romanz/bindex-rs"
+homepage = "https://github.com/optout21/bindex-rs"
+repository = "https://github.com/optout21/bindex-rs"
 keywords = ["bitcoin", "index", "database", "cli"]
-documentation = "https://docs.rs/bindex/"
+documentation = "https://docs.rs/bindex-pruned-cli/"
 readme = "../README.md"
 
 
 [dependencies]
-bindex = { path = "../bindex-lib", features = ["cache"] }
+bindex = { package = "bindex-pruned", version = "0.1.13", path = "../bindex-lib", features = ["cache"] }
 chrono = { version = "0.4", default-features = false }
 clap = { version = "4", features = ["derive", "string"] }
 env_logger = "0.11"

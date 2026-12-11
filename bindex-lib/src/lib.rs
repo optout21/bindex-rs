@@ -10,7 +10,7 @@ mod db;
 mod headers;
 mod index;
 
-pub use chain::IndexedChain;
+pub use chain::{Error, IndexedChain, Options};
 pub use headers::Headers;
 pub use index::ScriptHash;
 
@@ -29,6 +29,12 @@ impl Location<'_> {
 
     pub fn block_height(&self) -> usize {
         self.block_height
+    }
+
+    /// Byte offset of the transaction within its block.
+    /// Together with the block hash, it identifies the transaction.
+    pub fn block_offset(&self) -> u32 {
+        self.block_offset
     }
 }
 

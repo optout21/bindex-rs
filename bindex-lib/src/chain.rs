@@ -34,6 +34,18 @@ pub enum Error {
     BlockNotFound(#[from] headers::Reorg),
 }
 
+impl Error {
+    /// Whether bitcoind answered that the requested data was not found (HTTP 404).
+    /// For a block that has been indexed, this means that its data is not available
+    /// anymore, e.g. because it has been pruned.
+    pub fn is_not_found(&self) -> bool {
+        matches!(
+            self,
+            Error::Client(client::Error::Http(ureq::Error::StatusCode(404)))
+        )
+    }
+}
+
 #[derive(Debug)]
 pub struct Stats {
     pub tip: bitcoin::BlockHash,
@@ -65,6 +77,17 @@ pub struct IndexedChain {
 pub struct Config {
     db_path: PathBuf,
     url: String,
+    options: Options,
+}
+
+/// Additional options for opening an [`IndexedChain`].
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    /// Skip checking at startup that bitcoind supports the required REST API endpoints.
+    ///
+    /// The check fetches the genesis block, which is not available on a pruned node,
+    /// so it has to be skipped when bitcoind is pruned.
+    pub skip_rest_api_check: bool,
 }
 
 struct HeaderChunk {
@@ -137,6 +160,29 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// Make sure bitcoind supports the required REST API endpoints.
+fn check_rest_api(client: &client::Client, genesis_hash: BlockHash) -> Result<(), Error> {
+    let genesis_block = client.get_block_bytes(genesis_hash)?;
+    // * /rest/getspenttxouts/ (added in https://github.com/bitcoin/bitcoin/pull/32540)
+    match client.get_spent_bytes(genesis_hash) {
+        Err(client::Error::Http(ureq::Error::StatusCode(404))) => Err(Error::NotSupported)?,
+        res => res?,
+    };
+    // * /rest/blockpart/ (added in https://github.com/bitcoin/bitcoin/pull/33657)
+    let txpos = index::TxBlockPos {
+        offset: 0,
+        size: genesis_block
+            .len()
+            .try_into()
+            .expect("too large genesis block"),
+    };
+    match client.get_block_part(genesis_hash, txpos) {
+        Err(client::Error::Http(ureq::Error::StatusCode(404))) => Err(Error::NotSupported)?,
+        res => assert_eq!(index::BlockBytes::new(res?), genesis_block),
+    };
+    Ok(())
+}
+
 impl IndexedChain {
     /// Open an existing DB, or create if missing.
     /// Use binary format REST API for fetching the data from bitcoind.
@@ -146,9 +192,23 @@ impl IndexedChain {
         network: Network,
         url: Option<String>,
     ) -> Result<Self, Error> {
+        Self::open_with_options(db_dir, network, url, Options::default())
+    }
+
+    /// Same as [`IndexedChain::open`], with additional [`Options`].
+    pub fn open_with_options(
+        db_dir: impl AsRef<Path>,
+        network: Network,
+        url: Option<String>,
+        options: Options,
+    ) -> Result<Self, Error> {
         let db_path = db_dir.as_ref().to_path_buf().join(network.to_string());
         let url = url.unwrap_or_else(|| format!("http://localhost:{}", default_rpc_port(network)));
-        Self::from_config(Config { db_path, url })
+        Self::from_config(Config {
+            db_path,
+            url,
+            options,
+        })
     }
 
     fn from_config(config: Config) -> Result<Self, Error> {
@@ -163,26 +223,13 @@ impl IndexedChain {
         );
         let client = client::Client::new(agent, config.url);
         let genesis_hash = client.get_blockhash_by_height(0)?;
-        let genesis_block = client.get_block_bytes(genesis_hash)?;
-
-        // make sure bitcoind supports the required REST API endpoints
-        // * /rest/getspenttxouts/ (added in https://github.com/bitcoin/bitcoin/pull/32540)
-        match client.get_spent_bytes(genesis_hash) {
-            Err(client::Error::Http(ureq::Error::StatusCode(404))) => Err(Error::NotSupported)?,
-            res => res?,
-        };
-        // * /rest/blockpart/ (added in https://github.com/bitcoin/bitcoin/pull/33657)
-        let txpos = index::TxBlockPos {
-            offset: 0,
-            size: genesis_block
-                .len()
-                .try_into()
-                .expect("too large genesis block"),
-        };
-        match client.get_block_part(genesis_hash, txpos) {
-            Err(client::Error::Http(ureq::Error::StatusCode(404))) => Err(Error::NotSupported)?,
-            res => assert_eq!(index::BlockBytes::new(res?), genesis_block),
-        };
+        if config.options.skip_rest_api_check {
+            // The check fetches the genesis block, which may not available on a pruned node.
+            // TODO: The checks could be added back by using the chain tip, which should be available
+            info!("skipping REST API endpoints check");
+        } else {
+            check_rest_api(&client, genesis_hash)?;
+        }
 
         let store = db::DB::open(config.db_path)?;
         let headers = headers::Headers::new(store.headers()?);
@@ -403,6 +450,7 @@ mod tests {
         let config = Config {
             db_path: dir.path().to_path_buf(),
             url: format!("http://{}", node.params.rpc_socket),
+            options: Options::default(),
         };
         let mut chain = IndexedChain::from_config(config).unwrap();
         let stats = chain.sync(1000).unwrap();

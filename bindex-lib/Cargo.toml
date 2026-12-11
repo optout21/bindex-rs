@@ -1,6 +1,6 @@
 [package]
 name = "bindex-pruned"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2021"
 authors = ["Roman Zeyde <me@romanzey.de>", "optout21"]
 description = "Pruned-node fork of Bitcoin indexing library in Rust"
